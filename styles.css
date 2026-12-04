@@ -64,7 +64,7 @@ button, input { font: inherit; }
 .screen { display: none; }
 .screen.active { display: block; }
 
-/* ---------- header ---------- */
+
 .top {
   padding: 4px 0 16px;
   border-bottom: 2px solid var(--brass);
@@ -75,7 +75,7 @@ button, input { font: inherit; }
 }
 .brand { justify-content: flex-start; gap: 10px; }
 
-/* the logo mark becomes a casino chip */
+
 .chip {
   display: grid;
   place-items: center;
@@ -93,7 +93,6 @@ button, input { font: inherit; }
 .top-actions { display: flex; align-items: center; gap: 10px; }
 .top-actions .btn { min-height: 36px; padding: 0 12px; font-size: 12px; }
 
-/* ---------- intro ---------- */
 .intro { padding: 44px 0 28px; }
 .intro h1 {
   margin: 8px 0 10px;
@@ -106,7 +105,7 @@ button, input { font: inherit; }
 }
 .intro p, .muted { color: var(--muted); font-size: 14px; line-height: 1.6; max-width: 56ch; }
 
-/* ---------- panels ---------- */
+
 .panel {
   margin-bottom: 16px;
   padding: 22px;
@@ -151,7 +150,7 @@ button, input { font: inherit; }
 .actions, .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
 .error { min-height: 18px; margin-top: 8px; color: var(--chip-red); font-size: 13px; }
 
-/* ---------- buttons ---------- */
+
 .btn {
   min-height: 46px;
   padding: 0 18px;
@@ -179,7 +178,6 @@ button, input { font: inherit; }
   box-shadow: inset 0 0 0 1px #7a3a31, 0 3px 0 #2a120f;
 }
 
-/* ---------- game ---------- */
 .gamehead { margin: 24px 0 16px; }
 .gamehead h1 { margin: 2px 0; font-family: var(--serif); font-size: 28px; line-height: 1.1; }
 .badge {
@@ -191,7 +189,6 @@ button, input { font: inherit; }
   white-space: nowrap;
 }
 
-/* the pot is the hero: big brass number on a felt oval */
 .pot {
   margin-bottom: 14px;
   padding: 20px 22px;
@@ -250,7 +247,6 @@ button, input { font: inherit; }
 .gameactions { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 16px; }
 .gameactions .btn { width: 100%; }
 
-/* balances read like a scoreboard */
 .balances { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
 .balance, .settle {
   display: flex;
@@ -293,7 +289,7 @@ button, input { font: inherit; }
 .sectiontitle h2 { margin: 0; font-family: var(--serif); font-size: 18px; }
 .sectiontitle span { color: var(--muted); font-size: 12px; }
 
-/* ---------- summary ---------- */
+
 .summarytop { padding: 28px 0 16px; }
 .summarytop h1 { margin: 8px 0; font-family: var(--serif); font-size: 36px; line-height: 1.05; }
 .tablewrap { overflow: auto; }
@@ -306,7 +302,7 @@ td:not(:first-child) { font-family: var(--mono); font-variant-numeric: tabular-n
 .settle b { color: var(--brass); }
 .check { margin-top: 14px; padding: 14px; border-radius: 12px; background: var(--felt-deep); font-size: 12px; line-height: 1.7; }
 
-/* ---------- toast & dialogs ---------- */
+
 .toast {
   position: fixed;
   bottom: max(16px, env(safe-area-inset-bottom));
@@ -361,7 +357,7 @@ dialog h2 { margin: 0 0 12px; font-family: var(--serif); color: var(--cream); }
 .saved-session-actions { display: flex; gap: 8px; }
 .saved-session-actions .btn { min-height: 36px; padding: 0 14px; font-size: 12px; }
 
-/* ---------- small screens ---------- */
+
 @media (max-width: 560px) {
   .app { padding: 14px 12px 32px; }
   .panel { padding: 16px; }
