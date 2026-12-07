@@ -83,6 +83,7 @@
 
       <div class="actions" style="margin:0 0 12px">
         <button class="btn alt" id="openAddPlayer">＋ Add Player</button>
+        <button class="btn alt" id="openRemovePlayer">− Remove Player</button>
         <span class="muted" id="playerCount" style="font-size:11px"></span>
       </div>
 
@@ -105,18 +106,31 @@
 
       <div class="panel">
         <div class="sectiontitle">
-          <h2>Round history</h2>
-          <span id="historyCount"></span>
+          <h2>Recent Rounds</h2>
+          <span id="recentHistoryCount">Last 5 saved rounds</span>
         </div>
-        <div id="history"></div>
+        <div id="recentHistory" class="round-history recent-rounds"></div>
       </div>
 
       <div class="gameactions">
+        <button class="btn alt" id="openHistory">Round History</button>
         <button class="btn" id="end">View Summary</button>
       </div>
       <p class="muted" style="font-size:10px">Clear Round discards unsaved entries. Save a round to add it to balances and history.</p>
     </section>
 
+
+    <section id="roundHistory" class="screen">
+      <div class="summarytop">
+        <div class="eyebrow">SAVED ROUNDS</div>
+        <h1>Round History</h1>
+        <p class="muted" id="historyCount"></p>
+      </div>
+      <div id="history" class="round-history"></div>
+      <div class="actions">
+        <button class="btn alt" id="backFromHistory">Back to game</button>
+      </div>
+    </section>
 
     <section id="summary" class="screen">
       <div class="summarytop">
@@ -180,6 +194,22 @@
     </form>
   </dialog>
 
+
+  <dialog id="removePlayerDialog" class="remove-dialog" aria-labelledby="removePlayerTitle">
+    <div class="eyebrow">FUTURE ROUNDS</div>
+    <h2 id="removePlayerTitle">Remove a player</h2>
+    <p class="muted">Their saved rounds and balances will remain in the session.</p>
+    <div class="tablewrap remove-player-list">
+      <table class="remove-player-table">
+        <thead><tr><th>PLAYER</th><th class="action-head">ACTION</th></tr></thead>
+        <tbody id="removePlayerRows"></tbody>
+      </table>
+    </div>
+    <div class="error" id="removePlayerErr" role="alert" aria-live="polite"></div>
+    <div class="actions">
+      <button class="btn alt" id="cancelRemovePlayer" type="button">Close</button>
+    </div>
+  </dialog>
 
   <dialog id="savedDataDialog" class="saved-dialog" aria-labelledby="savedDataTitle">
     <div class="eyebrow">ON THIS DEVICE</div>

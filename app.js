@@ -34,7 +34,7 @@
   };
 
   const showScreen = (id) => {
-    ['setup', 'game', 'summary'].forEach((screen) =>
+    ['setup', 'game', 'roundHistory', 'summary'].forEach((screen) =>
       $(screen).classList.toggle('active', screen === id));
   };
 
@@ -233,7 +233,7 @@
 
     state = {
       boot: +$('boot').value,
-      players: names.map((name, id) => ({ name, id })),
+      players: names.map((name, id) => ({ name, id, active: true })),
       rounds: [],
       roundNumber: 1,
       dataDownloaded: false,
@@ -243,9 +243,15 @@
     showScreen('game');
   };
 
+  function activePlayers() {
+    return state.players.filter((player) => player.active !== false);
+  }
+
   function computeTotals() {
     const totals = state.players.map((player) => ({
+      id: player.id,
       name: player.name,
+      active: player.active !== false,
       contributed: 0,
       won: 0,
       net: 0,
@@ -253,9 +259,18 @@
 
     state.rounds.forEach((round) => {
       round.players.forEach((entry, i) => {
-        totals[i].contributed += entry.contribution;
-        if (i === round.winnerIndex) totals[i].won += round.pot;
-        totals[i].net += entry.net;
+        const totalIndex = state.players.findIndex((player) =>
+          entry.playerId !== undefined
+            ? player.id === entry.playerId
+            : player.name === entry.name);
+        if (totalIndex < 0) return;
+
+        totals[totalIndex].contributed += entry.contribution;
+        const wonRound = round.winnerId !== undefined
+          ? entry.playerId === round.winnerId
+          : i === round.winnerIndex;
+        if (wonRound) totals[totalIndex].won += round.pot;
+        totals[totalIndex].net += entry.net;
       });
     });
 
@@ -263,7 +278,7 @@
   }
 
   function currentContributions() {
-    return state.players.map((_, i) => {
+    return activePlayers().map((_, i) => {
       const bet = $('bet' + i)?.value ?? '';
       return state.boot + (bet === '' ? 0 : Number(bet));
     });
@@ -311,23 +326,24 @@
     setError('roundErr');
 
     $('roundBadge').textContent = 'ROUND ' + state.roundNumber;
-    $('playerCount').textContent = `${state.players.length} / ${MAX_PLAYERS} players`;
+    $('playerCount').textContent = `${activePlayers().length} active / ${state.players.length} total players`;
     $('bootCaption').textContent = `Boot ${formatMoney(state.boot)} per player`;
 
     renderPlayerTable();
     updatePot();
     renderBalances();
-    renderHistory();
+    renderRecentHistory();
   }
 
   function renderPlayerTable() {
-    const rows = state.players.map((player, i) => `
+    const players = activePlayers();
+    const rows = players.map((player, i) => `
       <tr id="card${i}">
         <td class="player-name">${escapeHtml(player.name)}</td>
         <td class="bet-cell">
           <div class="field">
             <input id="bet${i}" aria-label="Bet amount for ${escapeHtml(player.name)}"
-                   type="number" min="0" step="0.01" inputmode="decimal" placeholder="Optional">
+                   type="number" min="0" step="1" inputmode="numeric" placeholder="Optional">
           </div>
           <span class="bootonly" id="only${i}">Boot only</span>
         </td>
@@ -341,13 +357,13 @@
       <table class="player-table">
         <thead>
           <tr>
-            <th>PLAYER</th><th>BET AMOUNT (₹)</th><th>CONTRIBUTION</th><th>WINNER</th>
+            <th>PLAYER</th><th>BET AMOUNT (₹)</th><th>CONTRIBUTION</th><th class="winner-head">WINNER</th>
           </tr>
         </thead>
         <tbody>${rows}</tbody>
       </table>`;
 
-    state.players.forEach((_, i) => {
+    players.forEach((_, i) => {
       $('bet' + i).oninput = () => {
         markDirty();
         persist();
@@ -357,15 +373,17 @@
       document.querySelector(`input[name="winner"][value="${i}"]`).onchange = () => {
         markDirty();
         persist();
-        state.players.forEach((_, j) => $('card' + j).classList.toggle('win', i === j));
+        players.forEach((_, j) => $('card' + j).classList.toggle('win', i === j));
       };
     });
+
+
   }
 
   function updatePot() {
     $('potValue').textContent = formatMoney(sum(currentContributions()));
 
-    state.players.forEach((_, i) => {
+    activePlayers().forEach((_, i) => {
       const input = $('bet' + i);
       if (!input) return;
 
@@ -378,54 +396,52 @@
   function renderBalances() {
     $('balances').innerHTML = computeTotals().map((t) => `
       <div class="balance">
-        <span>${escapeHtml(t.name)}</span>
+        <span>${escapeHtml(t.name)}${t.active ? '' : ' (removed)'}</span>
         <b class="${signClass(t.net)}">${t.net > 0 ? '+' : ''}${formatMoney(t.net)}</b>
       </div>`).join('');
   }
 
+  function renderRecentHistory() {
+    const recent = state.rounds.slice(-5).reverse();
+    $('recentHistoryCount').textContent = `${recent.length} of ${state.rounds.length} saved`;
+    $('recentHistory').innerHTML = recent.length
+      ? recent.map(historyRowHtml).join('')
+      : '<p class="muted">Saved rounds will appear here.</p>';
+  }
+
   function renderHistory() {
     const count = state.rounds.length;
-    $('historyCount').textContent = `${count} round${count === 1 ? '' : 's'}`;
-
+    $('historyCount').textContent = `${count} saved round${count === 1 ? '' : 's'}`;
     $('history').innerHTML = count
       ? state.rounds.slice().reverse().map(historyRowHtml).join('')
-      : '<p class="muted">Saved rounds will appear here.</p>';
-
-    document.querySelectorAll('[data-del]').forEach((button) => {
-      button.onclick = () => {
-        state.rounds = state.rounds.filter((round) => round.number !== +button.dataset.del);
-        markDirty();
-        state.roundNumber = nextRoundNumber();
-        persist();
-        renderGame();
-        toast('Round deleted; balances updated');
-      };
-    });
+      : '<p class="muted">No rounds have been saved yet.</p>';
   }
 
   function historyRowHtml(round) {
-    const winner = state.players[round.winnerIndex].name;
+    const winnerEntry = round.winnerId !== undefined
+      ? round.players.find((entry) => entry.playerId === round.winnerId)
+      : round.players[round.winnerIndex];
+    const winnerName = round.winnerName || winnerEntry?.name || 'Unknown player';
     const contributions = round.players
-      .map((p) => `${escapeHtml(p.name)} ${formatMoney(p.contribution)}`)
+      .map((entry) => `${escapeHtml(entry.name)} ${formatMoney(entry.contribution)}`)
       .join(' · ');
 
     return `
       <div class="historyrow">
         <span class="rn">#${round.number}</span>
         <div>
-          <b>${escapeHtml(winner)} won</b>
+          <b>${escapeHtml(winnerName)} won</b>
           <small>${contributions}</small>
         </div>
         <b>${formatMoney(round.pot)}</b>
-        <button data-del="${round.number}">Delete</button>
       </div>`;
   }
 
   function validateBets() {
-    for (let i = 0; i < state.players.length; i++) {
+    for (let i = 0; i < activePlayers().length; i++) {
       const bet = $('bet' + i).value;
-      if (bet !== '' && (!Number.isFinite(+bet) || +bet < 0)) {
-        return `Bet for ${state.players[i].name} must be zero or more.`;
+      if (bet !== '' && (!Number.isInteger(+bet) || +bet < 0)) {
+        return `Bet for ${activePlayers()[i].name} must be a whole amount of zero or more.`;
       }
     }
     return '';
@@ -435,7 +451,7 @@
     setError('addPlayerErr');
     $('newPlayerName').value = '';
 
-    if (state.players.length >= MAX_PLAYERS) {
+    if (activePlayers().length >= MAX_PLAYERS) {
       toast(`This game already has ${MAX_PLAYERS} players`);
       return;
     }
@@ -443,13 +459,55 @@
     $('newPlayerName').focus();
   };
 
+  function renderRemovePlayerRows() {
+    const players = activePlayers();
+    $('removePlayerRows').innerHTML = players.map((player) => `
+      <tr>
+        <td>${escapeHtml(player.name)}</td>
+        <td><button class="btn danger remove-player" type="button" data-remove-player="${player.id}">Remove</button></td>
+      </tr>`).join('');
+
+    document.querySelectorAll('[data-remove-player]').forEach((button) => {
+      button.onclick = () => {
+        const remaining = activePlayers();
+        if (remaining.length <= MIN_PLAYERS) {
+          setError('removePlayerErr', `At least ${MIN_PLAYERS} players must remain in the game.`);
+          return;
+        }
+        const player = state.players.find((item) =>
+          item.active !== false && String(item.id) === button.dataset.removePlayer);
+        if (!player) return;
+
+        player.active = false;
+        markDirty();
+        persist();
+        $('removePlayerDialog').close();
+        renderGame();
+        toast(`${player.name} removed from future rounds`);
+      };
+    });
+  }
+
+  $('openRemovePlayer').onclick = () => {
+    setError('removePlayerErr');
+    if (activePlayers().length <= MIN_PLAYERS) {
+      toast(`At least ${MIN_PLAYERS} players must remain in the game`);
+      return;
+    }
+
+    renderRemovePlayerRows();
+    $('removePlayerDialog').showModal();
+  };
+
+  $('cancelRemovePlayer').onclick = () => $('removePlayerDialog').close();
+
   $('cancelAddPlayer').onclick = () => $('addPlayerDialog').close();
 
   $('confirmAddPlayer').onclick = () => {
     setError('addPlayerErr');
     const name = $('newPlayerName').value.trim();
 
-    if (state.players.length >= MAX_PLAYERS) {
+    if (activePlayers().length >= MAX_PLAYERS) {
       setError('addPlayerErr', `A game can have at most ${MAX_PLAYERS} players.`);
       return;
     }
@@ -464,10 +522,11 @@
       return;
     }
 
-    const pendingBets = state.players.map((_, i) => $('bet' + i).value);
+    const pendingBets = activePlayers().map((_, i) => $('bet' + i).value);
     const selectedWinner = document.querySelector('input[name="winner"]:checked')?.value;
 
-    state.players.push({ name, id: state.players.length });
+    const id = Math.max(-1, ...state.players.map((player, index) => player.id ?? index)) + 1;
+    state.players.push({ name, id, active: true });
     markDirty();
     $('addPlayerDialog').close();
     persist();
@@ -508,6 +567,7 @@
       return;
     }
 
+    const players = activePlayers();
     const contributions = currentContributions();
     const pot = sum(contributions);
     const winnerIndex = +selected.value;
@@ -516,8 +576,11 @@
     state.rounds.push({
       number: state.roundNumber,
       winnerIndex,
+      winnerId: players[winnerIndex].id,
+      winnerName: players[winnerIndex].name,
       pot,
-      players: state.players.map((player, i) => ({
+      players: players.map((player, i) => ({
+        playerId: player.id,
         name: player.name,
         contribution: contributions[i],
         net: (i === winnerIndex ? pot : 0) - contributions[i],
@@ -530,22 +593,23 @@
     toast('Round saved');
   };
 
+  $('clearRound').onclick = () => {
+    renderGame();
+    toast('Current round inputs cleared');
+  };
+
   $('undo').onclick = () => {
     if (!state.rounds.length) {
       setError('roundErr', 'There is no saved round to undo.');
       return;
     }
+
     state.rounds.pop();
     markDirty();
     state.roundNumber = nextRoundNumber();
     persist();
     renderGame();
     toast('Last round undone');
-  };
-
-  $('clearRound').onclick = () => {
-    renderGame();
-    toast('Current round inputs cleared');
   };
 
   function renderSummary() {
@@ -562,7 +626,7 @@
         'Even';
       return `
         <tr>
-          <td>${escapeHtml(t.name)}</td>
+          <td>${escapeHtml(t.name)}${t.active ? '' : ' (removed)'}</td>
           <td>${formatMoney(t.contributed)}</td>
           <td>${formatMoney(t.won)}</td>
           <td class="${signClass(t.net)}"><b>${result}</b></td>
@@ -592,7 +656,7 @@
     const { won, lost } = winLossTotals(totals);
 
     const playerLines = totals.map((t) =>
-      `${t.name}: Contributed ${formatMoney(t.contributed)}, Won ${formatMoney(t.won)}, ` +
+      `${t.name}${t.active ? '' : ' (removed)'}: Contributed ${formatMoney(t.contributed)}, Won ${formatMoney(t.won)}, ` +
       `${t.net >= 0 ? 'Won' : 'Lost'} ${formatMoney(Math.abs(t.net))}`);
 
     const paymentLines = payments.length
@@ -617,6 +681,16 @@
     setError('roundErr');
     renderSummary();
     showScreen('summary');
+  };
+
+  $('openHistory').onclick = () => {
+    renderHistory();
+    showScreen('roundHistory');
+  };
+
+  $('backFromHistory').onclick = () => {
+    renderGame();
+    showScreen('game');
   };
 
   $('backGame').onclick = () => {
@@ -696,8 +770,8 @@
       ['Rounds', state.rounds.length],
       [],
       ['Player summary'],
-      ['Player', 'Contributed', 'Won', 'Net result'],
-      ...computeTotals().map((t) => [t.name, t.contributed, t.won, t.net]),
+      ['Player', 'Status', 'Contributed', 'Won', 'Net result'],
+      ...computeTotals().map((t) => [t.name, t.active ? 'Active' : 'Removed', t.contributed, t.won, t.net]),
       [],
       ['Round details'],
       ['Round', 'Player', 'Winner', 'Boot', 'Bet', 'Contribution', 'Pot', 'Net'],
